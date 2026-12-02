@@ -1,92 +1,43 @@
-"use client";
+import Image from "next/image";
+import Link from "next/link";
+import ScrollControls from "./scroll-controls";
 
-import React, { useEffect, useState } from "react";
-import Image, { StaticImageData } from "next/image";
-import image1 from "/public/images/banner-images/Aevi-01.webp";
-import image2 from "/public/images/banner-images/Aevi-02.webp";
-import Button from "./ui/Button";
-import { Splide, SplideSlide } from "@splidejs/react-splide";
+const slides = [
+  {
+    title: "Nordic skincare for sensitive skin",
+    image: "/images/banner-images/Aevi-01.webp",
+    href: "/collections/all",
+  },
+  {
+    title: "Clarifying clay mask",
+    image: "/images/banner-images/Aevi-02.webp",
+    href: "/products/clarifying-clay-mask",
+  },
+];
 
-type SlideProp = {
-  title: string;
-  url?: string;
-  image: StaticImageData;
-};
-
-const Banner = () => {
-  const [scrollY, setScrollY] = useState(0);
-  useEffect(() => {
-    const getScroll = () => setScrollY(window.pageYOffset);
-    window.addEventListener("scroll", getScroll);
-    return () => window.removeEventListener("scroll", getScroll);
-  }, []);
-
+export default function Banner() {
   return (
-    <section className="-mt-[120px] z-0 banner">
-      <Splide
-        options={{
-          type: "loop",
-          perPage: 1,
-          autoplay: true,
-          interval: 4000,
-          pauseOnHover: false,
-          arrows: false,
-          pagination: true,
-          speed: 600,
-        }}
-      >
-        <SplideSlide>
-          <BannerSlides
-            title="NORDIC SKINCARE FOR SENSITIVE SKIN"
-            image={image1}
-            url="/collections/all"
-          />
-        </SplideSlide>
-        <SplideSlide>
-          <BannerSlides
-            title="SKIN DETOX WITH THE CLARIFYING CLAY MASK"
-            image={image2}
-            url="/products/clarifying-clay-mask"
-          />
-        </SplideSlide>
-      </Splide>
-      <Image
-        className={`absolute top-1/4 left-1/2 transform -translate-x-1/2 transition ease-in-out duration-150 ${
-          scrollY < 1 ? "opactiy-1" : "opacity-0"
-        }`}
-        src={"/images/site-logo/logo.png"}
-        height={400}
-        width={600}
-        alt="site logo"
-      />
+    <section aria-label="Featured skincare" className="relative">
+      <div id="featured-skincare" className="scrollbar-hide flex snap-x snap-mandatory overflow-x-auto">
+        {slides.map(({ title, image, href }, index) => {
+          const Heading = index === 0 ? "h1" : "h2";
+
+          return (
+            <div key={href} className="relative h-[min(75dvh,700px)] min-h-96 w-full shrink-0 snap-start">
+              <Image src={image} alt="" preload={index === 0} sizes="100vw" fill className="object-cover" />
+              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 px-6 pt-14 pb-12 sm:px-10">
+                <Heading className="mb-5 max-w-2xl text-3xl leading-tight uppercase text-white sm:text-5xl">
+                  {title}
+                </Heading>
+                <Link href={href} className="inline-block rounded-full border border-primary bg-lightblue px-6 py-2 text-sm text-primary hover:bg-white">
+                  Shop Now
+                </Link>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <ScrollControls target="featured-skincare" label="feature" className="absolute top-4 right-4 flex gap-2" />
     </section>
   );
-};
-
-function BannerSlides({ title, url, image }: SlideProp) {
-  return (
-    <div className="h-[700px] w-full relative">
-      <Image
-        className="w-full h-full object-cover"
-        src={image}
-        height={700}
-        width={1920}
-        alt="Hero Image"
-      />
-      <div className="absolute bottom-10 left-10 max-w-[700px]">
-        <h2 className="text-[54px] leading-[59px] mb-6 uppercase text-white">
-          {title}
-        </h2>
-        {url ? (
-          <Button href={url} className="">
-            Shop Now
-          </Button>
-        ) : (
-          <Button className="">Shop Now</Button>
-        )}
-      </div>
-    </div>
-  );
 }
-
-export default Banner;

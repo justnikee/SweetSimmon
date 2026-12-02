@@ -1,7 +1,5 @@
 @import "tailwindcss";
 
-@import "@splidejs/react-splide/css/sea-green";
-
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark));
@@ -60,19 +58,11 @@
   }
 } */
 
-body {
-  overflow-x: hidden;
-}
-
 .container {
   max-width: 100%;
-  padding: 0 32px;
+  padding-inline: clamp(16px, 3vw, 32px);
   width: 100%;
   margin: 0 auto;
-}
-
-.splide {
-  padding: 0;
 }
 
 body {
@@ -80,28 +70,8 @@ body {
   overflow-x: hidden;
 }
 
-body:has(.body-overflow-hidden) {
+body:has(dialog[open]) {
   overflow: hidden;
-}
-
-.banner .splide__pagination {
-  position: absolute;
-  right: 20px;
-  width: fit-content;
-  left: unset;
-  bottom: 40px;
-}
-
-.banner .splide__pagination__page.is-active {
-  width: 20px;
-  border-radius: 20px;
-  height: 5px !important;
-  scale: unset !important;
-}
-
-.banner .splide__pagination__page {
-  height: 5px !important;
-  width: 5px;
 }
 
 .no-scrollbar {
@@ -113,11 +83,6 @@ body:has(.body-overflow-hidden) {
   display: none; /* Chrome, Safari, Opera */
 }
 
-.no-scroll {
-  overflow: hidden;
-  padding-right: 15px;
-}
-
 input[type="number"]::-webkit-inner-spin-button,
 input[type="number"]::-webkit-outer-spin-button {
   -webkit-appearance: none;
@@ -125,29 +90,6 @@ input[type="number"]::-webkit-outer-spin-button {
 }
 input[type="number"] {
   -moz-appearance: textfield;
-}
-
-/* overlay */
-
-.overlay {
-  width: 100%;
-  height: 100%;
-  top: 0;
-  left: 0;
-  position: fixed;
-  z-index: 13;
-  background: #000;
-  opacity: 0;
-  transition: opacity 0.3s ease-in-out;
-  pointer-events: none;
-  cursor: pointer;
-}
-
-.overlay.active {
-  opacity: 0.3;
-  transition: opacity 0.3s ease-in-out;
-  display: block;
-  pointer-events: initial;
 }
 
 :root {
@@ -234,16 +176,4 @@ input[type="number"] {
 .scrollbar-hide {
   -ms-overflow-style: none; /* IE/Edge */
   scrollbar-width: none; /* Firefox */
-}
-
-.header-otherPages span {
-  color: #231f20;
-}
-
-.header-otherPages img {
-  opacity: 1;
-}
-
-.scrolling .search-bar {
-  top: 73px;
 }

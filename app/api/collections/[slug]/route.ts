@@ -1,30 +1,13 @@
-import { NextRequest } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { getProducts } from "@/lib/catalog";
+import { parseCatalogSort } from "@/lib/storefront";
+import type { NextRequest } from "next/server";
 
-export async function GET(
-  _: NextRequest,
-  context: { params: Promise<{ slug: string }> }
-) {
-  const { slug } = await context.params;
-
+export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
-    const products =
-      slug === "all"
-        ? await prisma.product.findMany()
-        : await prisma.product.findMany({
-            where: {
-              Category: {
-                slug: slug,
-              },
-            },
-          });
-
-    return Response.json(products);
+    const { slug } = await params;
+    return Response.json(await getProducts(parseCatalogSort(request.nextUrl.searchParams.get("sort")), slug));
   } catch (error) {
-    console.error("Error fetching products:", error);
-    return new Response(
-      JSON.stringify({ message: "Something went wrong", error }),
-      { status: 500 }
-    );
+    console.error("Collection products query failed", error);
+    return Response.json({ error: "Unable to load collection products" }, { status: 500 });
   }
 }

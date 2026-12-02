@@ -1,43 +1,25 @@
-// components/ProductsSlider.tsx
-"use client";
+import Card from "../catalog-card";
+import ScrollControls from "../scroll-controls";
+import type { CatalogCard } from "@/lib/catalog";
 
-import { Splide, SplideSlide } from "@splidejs/react-splide";
-import "@splidejs/splide/dist/css/splide.min.css";
-import Card from "./bestseller-card";
-
-type Product = {
-  images: string[];
-  title: string;
-  price: number;
-  id: number;
-  slug: string;
-  tags: string[];
-};
-
-function ProductsSlider({ products }: { products: Product[] }) {
+export default function ProductsSlider({ products, id }: { products: CatalogCard[]; id: string }) {
   return (
-    <Splide
-      options={{
-        type: "loop",
-        perPage: 4,
-        gap: "1rem",
-        pagination: false,
-        arrows: false,
-        drag: true,
-        breakpoints: {
-          1024: { perPage: 2 },
-          640: { perPage: 1 },
-        },
-      }}
-      className="py-4"
-    >
-      {products.map((product, i) => (
-        <SplideSlide key={i}>
-          <Card product={product} />
-        </SplideSlide>
-      ))}
-    </Splide>
+    <>
+      <ul id={id} className="scrollbar-hide grid snap-x snap-mandatory auto-cols-[100%] grid-flow-col gap-4 overflow-x-auto py-4 sm:auto-cols-[calc(50%_-_0.5rem)] lg:auto-cols-[calc(25%_-_0.75rem)]">
+        {products.map((product) => (
+          <li key={product.id} className="snap-start">
+            <Card product={product} sizes="(max-width: 640px) 96vw, (max-width: 1024px) 48vw, 340px" />
+          </li>
+        ))}
+      </ul>
+      {products.length > 1 && (
+        <ScrollControls
+          target={id}
+          label="products"
+          className={"flex justify-end gap-2 " +
+            (products.length <= 2 ? "sm:hidden" : products.length <= 4 ? "lg:hidden" : "")}
+        />
+      )}
+    </>
   );
 }
-
-export default ProductsSlider;

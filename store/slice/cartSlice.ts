@@ -1,56 +1,40 @@
-import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { MAX_CART_PRODUCTS, MAX_CART_QUANTITY } from "@/lib/storefront";
 
-type CartItem = {
+export type CartItem = {
   id: number;
   title: string;
   price: number;
   quantity: number;
+  images?: string[];
 };
 
-type CartState = {
+export type CartState = {
   items: CartItem[];
   isOpen: boolean;
 };
 
-type UpdateQuantityPayload = {
-  id: number;
-  quantity: number;
-};
-
-type RemoveItem = {
-  id: number;
-};
-
-const initialState: CartState = {
-  items: [],
-  isOpen: false,
-};
+const initialState: CartState = { items: [], isOpen: false };
 
 const cartSlice = createSlice({
   name: "cart",
   initialState,
   reducers: {
-    addItem: (state, action) => {
-      const item = action.payload;
-      const existingItem = state.items.find((i) => i.id === item.id);
-
-      if (existingItem) {
-        existingItem.quantity += item.quantity;
-      } else {
-        state.items.push(item);
+    addItem(state, { payload }: PayloadAction<CartItem>) {
+      const existing = state.items.find((item) => item.id === payload.id);
+      if (existing) {
+        existing.quantity = Math.min(existing.quantity + payload.quantity, MAX_CART_QUANTITY);
+      } else if (state.items.length < MAX_CART_PRODUCTS) {
+        state.items.push({ ...payload, quantity: Math.min(payload.quantity, MAX_CART_QUANTITY) });
       }
-
       state.isOpen = true;
     },
-    removeItem(state, action: PayloadAction<number>) {
-      state.items = state.items.filter((item) => item.id !== action.payload);
+    removeItem(state, { payload }: PayloadAction<number>) {
+      state.items = state.items.filter((item) => item.id !== payload);
     },
-    updateQuantity(state, action: PayloadAction<UpdateQuantityPayload>) {
-      const { id, quantity } = action.payload;
-      const item = state.items.find((item) => item.id === id);
-      if (item) {
-        item.quantity = quantity;
-      }
+    updateQuantity(state, { payload }: PayloadAction<{ id: number; quantity: number }>) {
+      const item = state.items.find((item) => item.id === payload.id);
+      if (item) item.quantity = Math.max(1, Math.min(payload.quantity, MAX_CART_QUANTITY));
     },
     clearCart(state) {
       state.items = [];
@@ -64,12 +48,5 @@ const cartSlice = createSlice({
   },
 });
 
-export const {
-  addItem,
-  removeItem,
-  clearCart,
-  updateQuantity,
-  closeCart,
-  openCart,
-} = cartSlice.actions;
+export const { addItem, removeItem, updateQuantity, clearCart, openCart, closeCart } = cartSlice.actions;
 export default cartSlice.reducer;

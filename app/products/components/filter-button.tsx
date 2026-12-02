@@ -8,13 +8,14 @@ import { openFilter } from "@/store/slice/filterSlice";
 const FilterButton = () => {
   const dispatch = useDispatch();
   return (
-    <div
+    <button
+      type="button"
       onClick={() => dispatch(openFilter())}
       className="flex gap-2 items-center cursor-pointer"
     >
-      <p className="uppercase text-sm">Filter</p>
-      <Image src={"/images/filter.png"} height={12} width={12} alt="filter" />
-    </div>
+      <span className="uppercase text-sm">Sort</span>
+      <Image src="/images/filter.png" height={12} width={12} alt="" />
+    </button>
   );
 };
 

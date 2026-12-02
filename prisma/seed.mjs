@@ -1,8 +1,21 @@
-import { prisma } from "@/lib/prisma";
+import { PrismaClient } from "@prisma/client";
 
-async function main() {
-  const products = [
-    {
+const prisma = new PrismaClient();
+
+try {
+  const category = await prisma.category.upsert({
+    where: { slug: "serums-oils" },
+    update: {},
+    create: {
+      slug: "serums-oils",
+      name: "Serums + Oils",
+      description: "Discover Nordic skincare serums and oils.",
+    },
+  });
+
+  await prisma.product.createMany({
+    skipDuplicates: true,
+    data: [{
       title: "NOURISHING FACE OIL",
       slug: "nourishing-face-oil",
       description:
@@ -13,9 +26,8 @@ async function main() {
         "https://res.cloudinary.com/dobgcbtab/image/upload/v1751133525/Aevi-Website-Products-NourishingFaceOil-09_jku4uq.webp",
       ],
       inStock: true,
-      category: {
-        connect: { id: 2 },
-      },
+      categoryId: category.id,
+      tags: [],
       isSubscribable: true,
       subscriptionDiscountPercent: 15,
       subscriptionInterval: "30",
@@ -46,28 +58,11 @@ async function main() {
         "Helianthus Annuus (Sunflower) Seed Oil*, Castor Isostearate Succinate, Simmondsia Chinensis (Jojoba) Seed Oil*, Borago Officinalis (Starflower) Seed Oil, Vaccinium Vitis-Idaea (Lingonberry) Seed Oil, Bisabolol (from Candeia Wood), Tocopherol (Vitamin E), Hippophae Rhamnoides (Sea Buckthorn) Oil, Rosa Damascena (Rose) Flower Oil, Anthemis Nobilis (Chamomile) Flower Oil, Limonene**, Citronellol**, Eugenol**, Geraniol**.   *Certified Organic. **Naturally occurring in essential oils.",
       sustainablePackaging:
         "Packaged in a recyclable, refillable glass bottle. The box is made from 100% used paper and printed with vegetable-based ink. Please continue the cycle and recycle.",
-    },
-    {
-      title: "Face Oil B",
-      description: "Nourishing face oil",
-      price: 1400,
-      images: ["https://url.com/image2.png"],
-      inStock: true,
-    },
-  ];
-
-  await prisma.product.createMany({
-    data: products,
+    }],
   });
-
-  console.log("Seeded products successfully!");
+} catch (error) {
+  console.error("Could not seed the demo catalog", error);
+  process.exitCode = 1;
+} finally {
+  await prisma.$disconnect();
 }
-
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });

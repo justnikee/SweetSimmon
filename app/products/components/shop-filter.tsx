@@ -1,46 +1,31 @@
 import Link from "next/link";
-import React from "react";
 import FilterButton from "./filter-button";
+import FilterDrawer from "./filter-drawer";
 
-type Category = {
-  slug: string;
-  name: string;
-};
+type Category = { slug: string; name: string };
 
-type Props = {
-  collection: Category[];
-};
-
-const ShopFilter = async () => {
-  const res = await fetch(
-    `${
-      process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
-    }/api/collections`
-  );
-  const collection = await res.json();
+export default function ShopFilter({ collections, currentSlug }: {
+  collections: Category[];
+  currentSlug: string;
+}) {
+  const links = [{ slug: "all", name: "Shop All" }, ...collections];
 
   return (
-    <div className="border-t border-b border-[#A3BFDB] px-8 py-4 mb-5 flex justify-between items-center sticky top-[72px] bg-white z-[2]">
-      <div className="flex gap-6">
-        <Link
-          className="text-sm leading-[18px] text-primary"
-          href="/collections/all"
-        >
-          Shop All
-        </Link>
-        {collection.map((cat: Category, i: number) => (
+    <div className="sticky top-[72px] z-[2] mb-5 flex items-center justify-between gap-4 border-y border-[#A3BFDB] bg-white px-4 py-4 lg:px-8">
+      <nav aria-label="Product collections" className="flex gap-6 overflow-x-auto">
+        {links.map(({ slug, name }) => (
           <Link
-            key={i}
-            className="text-sm leading-[18px] text-primary"
-            href={cat.slug}
+            key={slug}
+            className="whitespace-nowrap text-sm text-primary aria-[current=page]:font-bold"
+            aria-current={slug === currentSlug ? "page" : undefined}
+            href={"/collections/" + slug}
           >
-            {cat.name}
+            {name}
           </Link>
         ))}
-      </div>
+      </nav>
       <FilterButton />
+      <FilterDrawer />
     </div>
   );
-};
-
-export default ShopFilter;
+}

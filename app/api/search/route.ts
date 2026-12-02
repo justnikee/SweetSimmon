@@ -1,40 +1,19 @@
-import { prisma } from "@/lib/prisma";
-import { NextRequest, NextResponse } from "next/server";
+import { searchProducts } from "@/lib/catalog";
+import type { NextRequest } from "next/server";
 
-export const GET = async (req: NextRequest) => {
+export async function GET(request: NextRequest) {
+  const query = (request.nextUrl.searchParams.get("query") ?? "").trim();
+  if (!query || query.length > 100) {
+    return Response.json({ success: false, message: "Enter a search of 1–100 characters" }, { status: 400 });
+  }
+
   try {
-    const { searchParams } = new URL(req.url);
-    const searchText = (searchParams.get("query") || "").trim();
-
-    if (!searchText) {
-      return NextResponse.json({ status: 400, message: "Missing Query Param" });
-    }
-
-    const response = await prisma.product.findMany({
-      where: {
-        title: {
-          contains: searchText,
-          mode: "insensitive",
-        },
-      },
-    });
-
-    if (response.length === 0) {
-      return NextResponse.json(
-        { success: false, message: "No products found" },
-        { status: 404 }
-      );
-    }
-
-    return NextResponse.json(
-      { success: true, data: response },
-      { status: 200 }
+    return Response.json(
+      { success: true, data: await searchProducts(query) },
+      { headers: { "Cache-Control": "public, max-age=30, s-maxage=60" } },
     );
   } catch (error) {
-    console.log("Search API error");
-    return NextResponse.json(
-      { success: false, message: "Internal server error" },
-      { status: 500 }
-    );
+    console.error("Product search failed", error);
+    return Response.json({ success: false, message: "Search is temporarily unavailable" }, { status: 500 });
   }
-};
+}

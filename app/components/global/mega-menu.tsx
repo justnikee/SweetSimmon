@@ -1,64 +1,48 @@
 "use client";
 
-import React, { useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { megaMenuData } from "@/data/megaMenuData";
-import { motion } from "framer-motion";
+import type { MenuLink } from "@/data/megaMenuData";
 
-const MegaMenu = () => {
-  const defaultImages = [
+export default function MegaMenu({ sections, onNavigate }: {
+  sections: Record<string, readonly MenuLink[]>;
+  onNavigate: () => void;
+}) {
+  const [images, setImages] = useState<readonly string[]>([
     "/images/mega-menu/m1.webp",
     "/images/mega-menu/m2.jpg",
-  ];
-  const [activeImages, setActiveImages] = useState<string[]>(defaultImages);
+  ]);
 
   return (
     <>
-      <div className="flex-1 grid grid-cols-4 gap-8">
-        {Object.entries(megaMenuData).map(([sectionTitle, links]) => (
-          <div key={sectionTitle} className="space-y-2 flex flex-col">
-            <div className="font-semibold capitalize">
-              {sectionTitle.replace(/([A-Z])/g, " $1")}
-            </div>
-            {links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="hover:underline"
-                onMouseEnter={() => setActiveImages(link.images)}
-              >
-                {link.label}
-              </Link>
-            ))}
+      <div className="grid flex-1 grid-cols-2 gap-6">
+        {Object.entries(sections).map(([heading, links]) => (
+          <div key={heading}>
+            <p className="mb-2 font-bold">{heading}</p>
+            <ul className="space-y-2">
+              {links.map(({ href, label, images }) => (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    className="text-sm hover:underline"
+                    onMouseEnter={() => setImages(images)}
+                    onFocus={() => setImages(images)}
+                    onClick={onNavigate}
+                  >{label}</Link>
+                </li>
+              ))}
+            </ul>
           </div>
         ))}
       </div>
-
-      <div className="flex gap-6 flex-1">
-        {activeImages.map((img, i) => (
-          <Link href="#" key={i} className="flex-1">
-            <motion.div
-              className="h-full"
-              key={img}
-              initial={{ opacity: 0, filter: "blur(8px)" }}
-              animate={{ opacity: 1, filter: "blur(0px)" }}
-              exit={{ opacity: 0, filter: "blur(8px)" }}
-              transition={{ duration: 0.5, ease: [0.43, 0.13, 0.23, 0.96] }}
-            >
-              <Image
-                src={img}
-                height={500}
-                width={350}
-                alt={`Preview ${i}`}
-                className="w-full h-full transition duration-300 object-cover"
-              />
-            </motion.div>
-          </Link>
+      <div className="hidden flex-1 gap-4 lg:flex">
+        {images.map((image) => (
+          <div key={image} className="relative aspect-[4/5] min-w-0 flex-1">
+            <Image src={image} alt="" fill sizes="(max-width: 1440px) 24vw, 330px" className="object-cover" />
+          </div>
         ))}
       </div>
     </>
   );
-};
-
-export default MegaMenu;
+}

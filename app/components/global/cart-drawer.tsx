@@ -1,291 +1,160 @@
 "use client";
 
-import { X, Plus, Minus } from "lucide-react";
-import React, { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
-import Button from "../ui/Button";
-import { useSelector } from "react-redux";
-import { RootState } from "@/store/store";
-import { useDispatch } from "react-redux";
-import { removeItem, updateQuantity, closeCart } from "@/store/slice/cartSlice";
-import { redirect } from "next/navigation";
-import { getUserFromToken } from "@/lib/auth";
-import { useAuth } from "@/lib/AuthContext";
+import { X, Plus, Minus } from "lucide-react";
+import { useDispatch, useSelector } from "react-redux";
+import { Button } from "@/components/ui/button";
+import { formatPrice, MAX_CART_QUANTITY } from "@/lib/storefront";
+import type { RootState } from "@/store/store";
+import { removeItem, updateQuantity, closeCart, type CartItem } from "@/store/slice/cartSlice";
 
-type CartItemProps = {
-  item: {
-    id: number;
-    title: string;
-    price: number;
-    quantity: number;
-    images?: string[];
-  };
-};
-
-type CartItem = {
-  id: number;
-  title: string;
-  price: number;
-  quantity: number;
-  images?: string[];
-};
-
-type QuantitySelectorProps = {
-  quantity: number;
-  item: CartItem;
-};
-
-type CartDraerProp = {
-  isOpen: boolean;
-  onToggle: (newState: boolean) => void;
-};
-
-type User = {
-  name: string;
-  email: string;
-};
-
-const CartDrawer = () => {
+export default function CartDrawer() {
   const dispatch = useDispatch();
   const items = useSelector((state: RootState) => state.cart.items);
   const isOpen = useSelector((state: RootState) => state.cart.isOpen);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
-  if (isOpen) {
-    document.querySelector(".overlay")?.classList.add("active");
-  } else {
-    document.querySelector(".overlay")?.classList.remove("active");
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (isOpen && !dialog.open) dialog.showModal();
+    if (!isOpen && dialog.open) dialog.close();
+  }, [isOpen]);
+
+  function close() {
+    dispatch(closeCart());
   }
 
-  document
-    .querySelector(".overlay")
-    ?.addEventListener("click", function (this: any) {
-      dispatch(closeCart());
-      this.classList.remove("active");
-    });
-
   return (
-    <div
-      style={{
-        boxShadow: "-10px 0 20px -5px rgba(0, 0, 0, 0.1)",
-      }}
-      className={`fixed top-0 right-0 z-[9999] transition-transform ease-in-out duration-500 h-screen w-lg bg-white ${
-        isOpen ? "translate-x-0" : "translate-x-full"
-      }`}
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="cart-title"
+      onCancel={close}
+      onClick={(event) => { if (event.target === event.currentTarget) close(); }}
+      className="fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-none w-full max-w-lg bg-white text-primary shadow-xl backdrop:bg-black/35"
     >
-      <div className="p-6 relative w-full h-full">
-        <div className="flex justify-between items-center ">
-          <h3 className="uppercase text-lg text-primary">Shopping Cart</h3>
-          <span className="block" onClick={() => dispatch(closeCart())}>
-            <X
-              className="w-5 h-5 text-primary transition-transform duration-200 hover:rotate-90 cursor-pointer"
-              strokeWidth={1}
-            />
-          </span>
+      <div className="flex h-full flex-col p-6">
+        <div className="flex items-center justify-between">
+          <h2 id="cart-title" className="text-lg uppercase">Shopping Cart</h2>
+          <button type="button" onClick={close} aria-label="Close cart" className="p-2">
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
-        <div className="mt-12">
-          <FreeShippingBar />
-          <div className="">
-            {items ? (
-              <>
-                {items.map((item) => (
-                  <CartItme key={item.id} item={item} />
-                ))}
-              </>
-            ) : (
-              <span>Cart is Empty</span>
-            )}
-          </div>
+        <div className="min-h-0 flex-1 overflow-y-auto py-8">
+          {items.length === 0 ? (
+            <p>Your shopping cart is empty.</p>
+          ) : (
+            <ul className="divide-y">{items.map((item) => <CartLine key={item.id} item={item} />)}</ul>
+          )}
         </div>
-        <Checkout />
+        <Checkout items={items} total={total} />
       </div>
-    </div>
+    </dialog>
   );
-};
+}
 
-function CartItme({ item }: CartItemProps) {
+function CartLine({ item }: { item: CartItem }) {
   const dispatch = useDispatch();
 
-  function handleRemove() {
-    dispatch(removeItem(item.id));
-  }
-
   return (
-    <div className="flex mb-6 ">
-      {item.images && (
+    <li className="flex gap-4 py-4">
+      {item.images?.[0] && (
         <Image
           src={item.images[0]}
-          height={400}
-          width={400}
+          height={135}
+          width={96}
           alt=""
           className="h-[135px] w-24 object-cover"
         />
       )}
-
-      <div className="px-4 py-2 w-full flex flex-col justify-between">
-        <div className="flex items-start justify-between">
-          <h3 className="uppercase text-sm text-primary font-extrabold">
-            {item.title}
-          </h3>
-          <span onClick={handleRemove}>
-            <X
-              className="w-4 h-4 text-primary cursor-pointer"
-              strokeWidth={1}
-            />
-          </span>
+      <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="text-sm font-extrabold uppercase">{item.title}</h3>
+          <button type="button" aria-label={"Remove " + item.title} onClick={() => dispatch(removeItem(item.id))}>
+            <X size={16} aria-hidden="true" />
+          </button>
         </div>
-        <div className="flex items-center justify-between">
-          <span className="text-[12px] text-primary">${item.price}</span>
-          <QuantitySelector item={item} quantity={item.quantity} />
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm">{formatPrice(item.price * item.quantity)}</span>
+          <div className="flex items-center gap-1 border">
+            <button
+              type="button"
+              aria-label={"Decrease quantity of " + item.title}
+              onClick={() => {
+                if (item.quantity === 1) dispatch(removeItem(item.id));
+                else dispatch(updateQuantity({ id: item.id, quantity: item.quantity - 1 }));
+              }}
+              className="p-2"
+            ><Minus size={14} aria-hidden="true" /></button>
+            <output aria-label={"Quantity of " + item.title} className="min-w-5 text-center text-sm">{item.quantity}</output>
+            <button
+              type="button"
+              aria-label={"Increase quantity of " + item.title}
+              onClick={() => dispatch(updateQuantity({ id: item.id, quantity: item.quantity + 1 }))}
+              disabled={item.quantity >= MAX_CART_QUANTITY}
+              className="p-2 disabled:opacity-40"
+            ><Plus size={14} aria-hidden="true" /></button>
+          </div>
         </div>
       </div>
-    </div>
+    </li>
   );
 }
 
-function FreeShippingBar() {
-  const items = useSelector((state: RootState) => state.cart.items);
-  const itemsCount = items.length;
-
-  const cartTotal = useSelector((state: RootState) =>
-    state.cart.items.reduce(
-      (total, item) => total + item.price * item.quantity,
-      0
-    )
-  );
-  const freeShipping = 150;
-  let percentage =
-    cartTotal >= freeShipping
-      ? 100
-      : Math.round((cartTotal / freeShipping) * 100);
-
-  return (
-    <div className="mb-6">
-      <h2 className="text-sm text-primary mb-2">
-        {itemsCount < 1 ? (
-          "Your shopping cart is empty."
-        ) : (
-          <>
-            {cartTotal >= freeShipping
-              ? "You qualified for free shipping!"
-              : `€${freeShipping - cartTotal} away from free shipping!`}
-          </>
-        )}
-      </h2>
-      {itemsCount < 1 ? (
-        ""
-      ) : (
-        <>
-          <div className="border-lightblue border-[0.5px] rounded-full">
-            <div
-              style={{ width: `${percentage}%` }}
-              className="h-2 bg-lightblue transition-all ease-in-out duration-300"
-            ></div>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-const QuantitySelector = ({ quantity, item }: QuantitySelectorProps) => {
-  const dispatch = useDispatch();
-
-  function handleMinus() {
-    if (quantity > 1) {
-      dispatch(updateQuantity({ id: item.id, quantity: quantity - 1 }));
-    } else {
-      dispatch(removeItem(item.id));
-    }
-  }
-
-  function handlePlus() {
-    dispatch(updateQuantity({ id: item.id, quantity: quantity + 1 }));
-  }
-
-  return (
-    <div className="flex items-center border border-[#d5e0ea]">
-      <button
-        onClick={handleMinus}
-        className="flex items-center justify-center cursor-pointer"
-      >
-        <Minus
-          size={16}
-          color="#231f20"
-          strokeWidth={0.5}
-          absoluteStrokeWidth
-        />
-      </button>
-      <input
-        type="text"
-        value={quantity}
-        readOnly
-        className="w-5 text-center px-1 text-[12px] border-r border-l border-[#d5e0ea]"
-      />
-      <button
-        onClick={handlePlus}
-        className="flex items-center justify-center cursor-pointer"
-      >
-        <Plus size={16} color="#231f20" strokeWidth={0.5} absoluteStrokeWidth />
-      </button>
-    </div>
-  );
-};
-
-function Checkout() {
-  const { user } = useAuth();
-
+function Checkout({ items, total }: { items: CartItem[]; total: number }) {
+  const router = useRouter();
   const dispatch = useDispatch();
   const [loading, setLoading] = useState(false);
-  const items = useSelector((state: RootState) => state.cart.items);
+  const [error, setError] = useState("");
+  const attemptRef = useRef<{ payload: string; key: string } | null>(null);
 
-  console.log(user, "user");
+  function signIn() {
+    dispatch(closeCart());
+    router.push("/account/login");
+  }
 
-  const handleCheckout = async () => {
-    if (!user) {
-      dispatch(closeCart());
-      return redirect("/account/login");
+  async function checkout() {
+    setError("");
+    const body = JSON.stringify({ items: items.map(({ id, quantity }) => ({ id, quantity })) });
+    if (attemptRef.current?.payload !== body) {
+      attemptRef.current = { payload: body, key: crypto.randomUUID() };
     }
-
     setLoading(true);
-    const res = await fetch(
-      `${
-        process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
-      }/api/checkout`,
-      {
+    try {
+      const response = await fetch("/api/checkout", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "Idempotency-Key": attemptRef.current.key,
         },
-        body: JSON.stringify({ items, userId: user.id }),
+        body,
+      });
+      if (response.status === 401) {
+        signIn();
+        return;
       }
-    );
-
-    const data = await res.json();
-
-    if (data.url) {
-      window.location.href = data.url;
-    } else {
-      console.error("Checkout error:", data.error);
+      const data = await response.json();
+      if (!response.ok || typeof data.url !== "string") {
+        setError(data.error ?? "Checkout is temporarily unavailable.");
+        return;
+      }
+      window.location.assign(data.url);
+    } catch {
+      setError("Could not start checkout. Try again.");
+    } finally {
+      setLoading(false);
     }
+  }
 
-    setLoading(false);
-  };
-  const cartTolal = useSelector((state: RootState) =>
-    state.cart.items.reduce(
-      (total, item) => total + item.price * item.quantity,
-      0
-    )
-  );
   return (
-    <div className="absolute bottom-0 left-0 w-full bg-white px-5 flex flex-col pt-6 pb-6 border-t border-lightblue">
-      <Button onClick={handleCheckout} className="block ">
-        {loading ? "Redirecting..." : <>Checkout | ${cartTolal}</>}
+    <div className="space-y-2 border-t pt-4">
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      <Button className="w-full" onClick={checkout} disabled={loading || items.length === 0}>
+        {loading ? "Starting checkout…" : "Checkout · " + formatPrice(total)}
       </Button>
-      <span className="text-[12px] mt-1">
-        Shipping and taxes calculated at checkout
-      </span>
     </div>
   );
 }
-
-export default CartDrawer;

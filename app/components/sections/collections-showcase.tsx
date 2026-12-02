@@ -1,50 +1,21 @@
-import Link from "next/link";
-import React from "react";
 import Image from "next/image";
+import Link from "next/link";
 
-const CollectionShowcase = () => {
+const collections = [
+  { name: "Bestsellers", href: "/collections/bestsellers", image: "/images/collection-section/Aevi-Web-FaceSerum-03.webp" },
+  { name: "New In", href: "/collections/all?sort=new", image: "/images/collection-section/Aevi-Web-Homepage-04.webp" },
+  { name: "Serums + Oils", href: "/collections/serums-oils", image: "/images/collection-section/Aevi-Web-Homepage-NFO-01-1.webp" },
+];
+
+export default function CollectionShowcase() {
   return (
-    <section className="h-full overflow-hidden">
-      <div className="flex gap-2">
-        <Link className="relative flex-1/4" href={""}>
-          <Image
-            src={"/images/collection-section/Aevi-Web-FaceSerum-03.webp"}
-            height={1000}
-            width={1000}
-            alt="Image"
-            className="object-cover h-full w-full"
-          />
-          <h3 className="absolute bottom-5 left-5 uppercase text-white text-2xl font-bold">
-            bestseller
-          </h3>
+    <section id="collections" className="grid gap-2 sm:grid-cols-3" aria-label="Explore collections">
+      {collections.map(({ name, href, image }) => (
+        <Link key={href} className="relative aspect-[5/4] overflow-hidden" href={href}>
+          <Image src={image} alt="" fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover" />
+          <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/65 px-5 py-4 text-xl font-bold uppercase text-white">{name}</span>
         </Link>
-        <Link className="relative flex-1/4" href={""}>
-          <Image
-            src={"/images/collection-section/Aevi-Web-Homepage-04.webp"}
-            height={1000}
-            width={1000}
-            alt="Image"
-            className="object-cover h-full w-full"
-          />
-          <h3 className="absolute bottom-5 left-5 uppercase text-white text-2xl font-bold">
-            New In
-          </h3>
-        </Link>
-        <Link className="relative flex-1/2" href={""}>
-          <Image
-            src={"/images/collection-section/Aevi-Web-Homepage-NFO-01-1.webp"}
-            height={1000}
-            width={1000}
-            alt="Image"
-            className="object-cover h-full w-full"
-          />
-          <h3 className="absolute bottom-5 left-5 uppercase text-white text-2xl font-bold">
-            bestseller
-          </h3>
-        </Link>
-      </div>
+      ))}
     </section>
   );
-};
-
-export default CollectionShowcase;
+}

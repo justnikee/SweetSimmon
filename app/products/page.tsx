@@ -1,9 +1,5 @@
-import React from 'react'
+import { redirect } from "next/navigation";
 
-const page = () => {
-  return (
-    <div></div>
-  )
+export default function ProductsPage() {
+  redirect("/collections/all");
 }
-
-export default page

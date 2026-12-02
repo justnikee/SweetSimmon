@@ -1,10 +1,10 @@
-import { prisma } from "@/lib/prisma";
+import { getCollections } from "@/lib/catalog";
 
 export async function GET() {
   try {
-    const categories = await prisma.category.findMany();
-    return Response.json(categories);
+    return Response.json(await getCollections());
   } catch (error) {
-    return Response.json({ message: "something went wrong", error });
+    console.error("Collections query failed", error);
+    return Response.json({ error: "Unable to load collections" }, { status: 500 });
   }
 }

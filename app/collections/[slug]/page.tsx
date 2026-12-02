@@ -1,127 +1,36 @@
-import React from "react";
-import ShopCards from "@/app/products/components/shop-cards";
+import { notFound } from "next/navigation";
+import { getCatalogCards, getCollections } from "@/lib/catalog";
+import { parseCatalogSort } from "@/lib/storefront";
+import CatalogCard from "@/app/components/catalog-card";
 import ShopFilter from "@/app/products/components/shop-filter";
-import ShopHederText from "../components/shop-header-text";
-import { Suspense } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import ShopHeaderText from "../components/shop-header-text";
 
-// type Product = {
-//   id: number;
-//   title: string;
-//   images: string[];
-//   price: number;
-//   slug: string;
-// };
-
-async function ProductList({ slug, sort }: { slug: string; sort: string }) {
-  const response =
-    slug === "all"
-      ? await fetch(
-          `${
-            process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
-          }/api/products?sort=${sort}`,
-          { next: { revalidate: 3600 } }
-        )
-    : await fetch(
-          `${
-            process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
-          }/api/collections/${slug}?sort=${sort}`,
-          { next: { revalidate: 3600 } }
-        );
-
-  const products = await response.json();
-
-  if (products.length < 1) {
-    return (
-      <div className="w-screen h-screen flex justify-center items-center bg-[#f5f5f5]">
-        <h2 className="text-primary uppercase text-5xl">No products found</h2>
-      </div>
-    );
-  }
-
-  return (
-    <div className="grid lg:grid-cols-4 md:grid-cols-3 px-8 gap-x-1 gap-y-8">
-      {products?.map((product: any) => (
-        <ShopCards
-          key={product.id}
-          id={product.id}
-          title={product.title}
-          price={product.price}
-          images={product.images}
-          slug={product.slug}
-        />
-      ))}
-    </div>
-  );
-}
-
-function ProductsLoading() {
-  return (
-    <div className="grid lg:grid-cols-4 md:grid-cols-3 px-8 gap-x-1 gap-y-8">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <div key={i} className="animate-pulse">
-          <div className="bg-gray-200 h-[600px] mb-4"></div>
-          <div className="flex justify-between gap-5">
-            <div className="bg-gray-200 h-4 mb-2"></div>
-            <div className="bg-gray-200 h-4 w-2/3"></div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function BreadCrumbSkeleton({ items = 2 }: { items?: number }) {
-  return (
-    <>
-      <div className="flex max-h-3.5 gap-1.5 mb-6 mt-2.5">
-        {Array.from({ length: items }).map((_, i) => (
-          <Skeleton key={i} className="h-3.5 w-14" aria-hidden="true" />
-        ))}
-      </div>
-      <h2 className="mb-4">
-        <Skeleton className="h-9 max-w-[348px]" aria-hidden="true" />
-      </h2>
-      <div>
-        <Skeleton className="h-7 max-w-[320px] w-full" aria-hidden="true" />
-      </div>
-    </>
-  );
-}
-
-function FilterSkeleton() {
-  return (
-    <div className="mb-5">
-      <Skeleton className="h-14 w-full" />
-    </div>
-  );
-}
-
-const page = async ({
-  params,
-  searchParams,
-}: {
+export default async function CollectionPage({ params, searchParams }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) => {
-  const { slug } = await params;
-  const resolvedSearchParams = await searchParams;
-  const sort = resolvedSearchParams.sort || "new";
+  searchParams: Promise<{ sort?: string | string[] }>;
+}) {
+  const [{ slug }, { sort }] = await Promise.all([params, searchParams]);
+  const collections = await getCollections();
+  const collection = slug === "all" ? undefined : collections.find((item) => item.slug === slug);
+  if (slug !== "all" && !collection) notFound();
+
+  const products = await getCatalogCards(parseCatalogSort(sort), slug);
+
   return (
-    <div className="bg-white relative">
+    <div className="bg-white">
       <div className="container pt-10 !pb-5">
-        <Suspense fallback={<BreadCrumbSkeleton />}>
-          <ShopHederText slug={slug} />
-        </Suspense>
+        <ShopHeaderText name={collection?.name} description={collection?.description} />
       </div>
-      <Suspense fallback={<FilterSkeleton />}>
-        <ShopFilter />
-      </Suspense>
-      <Suspense fallback={<ProductsLoading />}>
-        <ProductList slug={slug} sort={sort as string} />
-      </Suspense>
+      <ShopFilter collections={collections} currentSlug={slug} />
+      {products.length > 0 ? (
+        <div className="grid grid-cols-2 gap-x-2 gap-y-8 px-4 pb-8 md:grid-cols-3 lg:grid-cols-4 lg:px-8">
+          {products.map((product) => (
+            <CatalogCard key={product.id} product={product} sizes="(max-width: 768px) 48vw, (max-width: 1024px) 32vw, 24vw" />
+          ))}
+        </div>
+      ) : (
+        <p className="mx-auto max-w-xl px-6 py-16 text-center">No products found in this collection.</p>
+      )}
     </div>
   );
-};
-
-export default page;
+}

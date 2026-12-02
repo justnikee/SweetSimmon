@@ -1,180 +1,101 @@
-import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
-import Stripe from "stripe";
-import { PrismaClient } from "@prisma/client";
+import type Stripe from "stripe";
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { getStripe } from "@/lib/stripe";
 
-const prisma = new PrismaClient();
+type OrderStatus = "pending" | "completed" | "failed";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2025-07-30.basil",
-  typescript: true,
-});
-
-export async function POST(request: NextRequest) {
-  const body = await request.text();
-
-  // Fix 1: Await headers() and use proper typing
-  const headersList = await headers();
-  const sig = headersList.get("stripe-signature");
-  const endpointSecret = process.env.STRIPE_WEBHOOK_SECRET!;
+export async function POST(request: Request) {
+  const signature = request.headers.get("stripe-signature");
+  const secret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (!secret) return Response.json({ error: "Webhook is unavailable" }, { status: 503 });
+  if (!signature) return Response.json({ error: "Missing Stripe signature" }, { status: 400 });
 
   let event: Stripe.Event;
-
   try {
-    if (!sig || !endpointSecret) {
-      console.error("Missing stripe signature or webhook secret");
-      return NextResponse.json(
-        { error: "Missing stripe signature or webhook secret" },
-        { status: 400 }
-      );
-    }
-
-    event = stripe.webhooks.constructEvent(body, sig, endpointSecret);
-  } catch (err: any) {
-    console.error(`❌ Webhook signature verification failed: ${err.message}`);
-    return NextResponse.json(
-      { error: `Webhook Error: ${err.message}` },
-      { status: 400 }
-    );
+    event = getStripe().webhooks.constructEvent(await request.text(), signature, secret);
+  } catch {
+    return Response.json({ error: "Invalid Stripe webhook" }, { status: 400 });
   }
-
-  console.log(`✅ Webhook received: ${event.type}`);
 
   try {
     switch (event.type) {
-      case "checkout.session.completed":
-        const session = event.data.object as Stripe.Checkout.Session;
-
-        if (!session.metadata?.userId) {
-          console.error("Missing userId in session metadata");
-          return NextResponse.json(
-            { error: "Missing userId in session metadata" },
-            { status: 400 }
-          );
-        }
-
-        const lineItems = await stripe.checkout.sessions.listLineItems(
-          session.id,
-          {
-            expand: ["data.price.product"],
-          }
-        );
-
-        // Fix 2: Handle undefined values properly
-        const customerEmail =
-          session.customer_email || session.customer_details?.email || null;
-
-        await storePurchaseInDatabase({
-          userId: session.metadata.userId,
-          sessionId: session.id,
-          customerEmail: customerEmail, // Now properly typed as string | null
-          totalAmount: session.amount_total || 0,
-          currency: session.currency || "usd",
-          items: lineItems.data,
-          status: "completed",
-        });
-
-        console.log(`✅ Order created for session: ${session.id}`);
+      case "checkout.session.completed": {
+        const session = event.data.object;
+        await recordOrder(session, session.payment_status === "paid" ? "completed" : "pending");
         break;
-
+      }
       case "checkout.session.async_payment_succeeded":
-        const asyncSession = event.data.object as Stripe.Checkout.Session;
-        console.log(`✅ Async payment succeeded: ${asyncSession.id}`);
-        await updateOrderStatus(asyncSession.id, "completed");
+        await recordOrder(event.data.object, "completed");
         break;
-
       case "checkout.session.async_payment_failed":
-        const failedSession = event.data.object as Stripe.Checkout.Session;
-        console.log(`❌ Async payment failed: ${failedSession.id}`);
-        await updateOrderStatus(failedSession.id, "failed");
+        await recordOrder(event.data.object, "failed");
         break;
-
-      default:
-        console.log(`Unhandled event type: ${event.type}`);
     }
-  } catch (error: any) {
-    console.error(`❌ Error processing webhook: ${error.message}`);
-    return NextResponse.json(
-      { error: `Webhook processing error: ${error.message}` },
-      { status: 500 }
-    );
-  }
 
-  return NextResponse.json({ received: true }, { status: 200 });
+    return Response.json({ received: true });
+  } catch (error) {
+    console.error("Stripe order processing failed", { eventId: event.id, error });
+    return Response.json({ error: "Order processing failed" }, { status: 500 });
+  }
 }
 
-async function storePurchaseInDatabase(purchaseData: {
-  userId: string;
-  sessionId: string;
-  customerEmail: string | null; // Properly typed
-  totalAmount: number;
-  currency: string;
-  items: Stripe.LineItem[];
-  status: string;
-}) {
-  try {
-    await prisma.$transaction(async (tx) => {
-      const order = await tx.orders.create({
+async function recordOrder(session: Stripe.Checkout.Session, status: OrderStatus) {
+  const where = { session_id: session.id };
+  const existing = await prisma.orders.findUnique({ where, select: { id: true } });
+
+  if (!existing) {
+    const profileId = session.client_reference_id;
+    if (session.metadata?.storefront !== "sweetsimmon" || !profileId) return;
+    if (session.amount_total === null || !session.currency) {
+      throw new Error("Stripe session is missing order totals");
+    }
+
+    const items = await getStripe().checkout.sessions
+      .listLineItems(session.id, { expand: ["data.price.product"] })
+      .autoPagingToArray({ limit: 100 });
+
+    try {
+      await prisma.orders.create({
         data: {
-          profile_id: purchaseData.userId,
-          session_id: purchaseData.sessionId,
-          customer_email: purchaseData.customerEmail,
-          total_amount: purchaseData.totalAmount,
-          currency: purchaseData.currency,
-          status: purchaseData.status,
+          ...where,
+          profile_id: profileId,
+          customer_email: session.customer_details?.email ?? session.customer_email,
+          total_amount: session.amount_total,
+          currency: session.currency,
+          status,
+          order_items: {
+            create: items.map((item) => {
+              const product = item.price?.product;
+              const name = product && typeof product !== "string" && !product.deleted
+                ? product.name
+                : item.description;
+              return {
+                product_id: typeof product === "string" ? product : product?.id,
+                product_name: name ?? "Product",
+                quantity: item.quantity ?? 1,
+                price_per_unit: item.price?.unit_amount ?? 0,
+                total_price: item.amount_total,
+              };
+            }),
+          },
         },
       });
-
-      const orderItemsData = purchaseData.items.map((item) => {
-        const product = item.price?.product as Stripe.Product;
-        const productName =
-          typeof product === "string"
-            ? item.description || "Unknown Product"
-            : product?.name || item.description || "Unknown Product";
-
-        return {
-          order_id: order.id,
-          product_id:
-            typeof product === "string" ? product : product?.id || null,
-          product_name: productName,
-          quantity: item.quantity || 1,
-          price_per_unit: item.price?.unit_amount || 0,
-          total_price: item.amount_total || 0,
-        };
-      });
-
-      if (orderItemsData.length > 0) {
-        await tx.order_items.createMany({
-          data: orderItemsData,
-        });
+      return;
+    } catch (error) {
+      // Another delivery can win the race to insert the same checkout session.
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) ||
+        error.code !== "P2002" ||
+        !await prisma.orders.findUnique({ where, select: { id: true } })) {
+        throw error;
       }
-
-      console.log(
-        `✅ Successfully stored order ${order.id} with ${orderItemsData.length} items`
-      );
-    });
-  } catch (error: any) {
-    console.error(`❌ Database error: ${error.message}`);
-    throw new Error(`Failed to store purchase: ${error.message}`);
+    }
   }
-}
 
-async function updateOrderStatus(sessionId: string, status: string) {
-  try {
-    await prisma.orders.updateMany({
-      where: {
-        session_id: sessionId,
-      },
-      data: {
-        status: status,
-      },
-    });
+  if (status === "pending") return;
 
-    console.log(
-      `✅ Updated order status to ${status} for session: ${sessionId}`
-    );
-  } catch (error: any) {
-    console.error(`❌ Failed to update order status: ${error.message}`);
-    throw error;
-  }
+  await prisma.orders.updateMany({
+    where: { ...where, status: { in: status === "completed" ? ["pending", "failed"] : ["pending"] } },
+    data: { status },
+  });
 }

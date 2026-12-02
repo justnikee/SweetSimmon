@@ -1,6 +1,5 @@
 generator client {
-  provider      = "prisma-client-js"
-  binaryTargets = ["native", "rhel-openssl-1.0.x"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -397,6 +396,7 @@ model orders {
   profile        profiles    @relation(fields: [profile_id], references: [id], onDelete: Cascade)
   order_items    order_items[] 
   
+  @@index([profile_id, created_at(sort: Desc), id(sort: Desc)], map: "orders_profile_created_id_idx")
   @@schema("public")
 }
 
@@ -412,6 +412,7 @@ model order_items {
   
   order          orders   @relation(fields: [order_id], references: [id], onDelete: Cascade)
   
+  @@index([order_id, created_at, id], map: "order_items_order_created_id_idx")
   @@schema("public")
 }
 

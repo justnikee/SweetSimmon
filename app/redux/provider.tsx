@@ -1,18 +1,20 @@
 "use client";
+
+import { useEffect, useRef } from "react";
 import { Provider } from "react-redux";
-import { store, persistor } from "@/store/store";
-import { PersistGate } from "redux-persist/integration/react";
+import { persistStore } from "redux-persist";
+import { makeStore, type AppStore } from "@/store/store";
 
-type Props = {
-  children: React.ReactNode;
-};
+export default function ReduxProvider({ children }: { children: React.ReactNode }) {
+  const storeRef = useRef<AppStore | null>(null);
+  const started = useRef(false);
+  const store = storeRef.current ??= makeStore();
 
-export default function ReduxProvider({ children }: Props) {
-  return (
-    <Provider store={store}>
-      <PersistGate loading={null} persistor={persistor}>
-        {children}
-      </PersistGate>
-    </Provider>
-  );
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    persistStore(store);
+  }, [store]);
+
+  return <Provider store={store}>{children}</Provider>;
 }
